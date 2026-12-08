@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>u2v | Unstructured-to-Vector Data Pipeline</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2f;
+      --panel-alt: #17223d;
+      --border: #253358;
+      --text: #e6ecf8;
+      --muted: #93a4c8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #f87171;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at top right, #162243 0%, var(--bg) 52%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 24px 20px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 22px; padding-bottom: 18px; border-bottom: 1px solid var(--border);
+    }
+    .brand h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    .brand p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+    .meta-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .pill {
+      font-family: var(--mono); font-size: 11px; padding: 3px 9px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.32); color: var(--accent);
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+    button {
+      cursor: pointer; border: 1px solid var(--border); background: var(--panel-alt); color: var(--text);
+      padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; transition: 0.15s ease;
+    }
+    button:hover { border-color: var(--accent); transform: translateY(-1px); }
+    button.primary { background: linear-gradient(135deg, #0ea5e9, #6366f1); border: none; color: white; }
+    button.danger { border-color: rgba(248,113,113,0.4); color: var(--red); }
+    button:disabled { opacity: 0.55; cursor: wait; transform: none; }
+
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+      gap: 14px; margin-bottom: 22px;
+    }
+    .kpi {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 15px 16px;
+    }
+    .kpi .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi .value { font-size: 26px; font-weight: 700; margin-top: 6px; font-family: var(--mono); }
+    .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .tab-btn { background: transparent; border: 1px solid transparent; color: var(--muted); }
+    .tab-btn.active { background: var(--panel-alt); border-color: var(--border); color: var(--accent); }
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 18px;
+    }
+    .card h2 { margin: 0 0 12px; font-size: 16px; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    input[type="text"], select {
+      background: var(--bg); border: 1px solid var(--border); color: var(--text);
+      padding: 10px 12px; border-radius: 8px; font-size: 14px; outline: none;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--accent); }
+    .grow { flex: 1; min-width: 240px; }
+
+    .result-item {
+      background: var(--panel-alt); border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px; margin-top: 12px;
+    }
+    .result-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px;
+      margin-bottom: 8px; font-size: 12px; color: var(--muted);
+    }
+    .score-badge {
+      font-family: var(--mono); color: var(--green); font-weight: 700;
+      background: rgba(52, 211, 153, 0.12); padding: 2px 8px; border-radius: 6px;
+    }
+    .result-body { font-size: 13.5px; line-height: 1.55; white-space: pre-wrap; }
+    .redact-tag {
+      background: rgba(251, 191, 36, 0.16); color: var(--amber);
+      border: 1px solid rgba(251, 191, 36, 0.35); border-radius: 4px;
+      padding: 0 4px; font-family: var(--mono); font-size: 12px;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: var(--panel-alt);
+      border: 1px solid var(--accent); padding: 12px 16px; border-radius: 10px;
+      font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,0.45); display: none; max-width: 420px;
+    }
+    .dropzone {
+      border: 1.5px dashed var(--border); border-radius: 10px; padding: 18px;
+      text-align: center; color: var(--muted); margin-bottom: 14px; transition: 0.15s ease;
+    }
+    .dropzone.dragover { border-color: var(--accent); background: rgba(56,189,248,0.08); color: var(--text); }
+    .two-col { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+    @media (max-width: 920px) { .two-col { grid-template-columns: 1fr; } }
+    .pii-bar { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 13px; }
+    .pii-track { flex: 1; height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden; }
+    .pii-fill { height: 100%; background: linear-gradient(90deg, var(--amber), var(--accent-2)); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>Unstructured-to-Vector Data Pipeline</h1>
+        <p>Parallel PDF/HTML ETL &bull; Automated PII Redaction &bull; Semantic Chunking &bull; Incremental Content-Hash Upserts</p>
+        <div class="meta-pills" id="metaPills"></div>
+      </div>
+      <div class="actions">
+        <button onclick="seedDemo()" id="btnSeed">Seed Demo Corpus</button>
+        <button class="primary" onclick="runIngest(false)" id="btnSync">Incremental Sync</button>
+        <button onclick="runIngest(true)" id="btnForce">Force Re-Index</button>
+      </div>
+    </header>
+
+    <div class="kpi-grid">
+      <div class="kpi"><div class="label">Indexed Docs</div><div class="value" id="kpiDocs">0</div><div class="sub" id="kpiBytes">0 KB source</div></div>
+      <div class="kpi"><div class="label">Vector Points</div><div class="value" id="kpiVectors">0</div><div class="sub" id="kpiBackend">qdrant</div></div>
+      <div class="kpi"><div class="label">Hash Cache Savings</div><div class="value" id="kpiSavings">0</div><div class="sub" id="kpiSkipped">0 files skipped / 0 chunks reused</div></div>
+      <div class="kpi"><div class="label">PII Redacted</div><div class="value" id="kpiPii" style="color:var(--amber)">0</div><div class="sub">HMAC audit-logged</div></div>
+      <div class="kpi"><div class="label">Dead-Letter Queue</div><div class="value" id="kpiDlq">0</div><div class="sub">Pending retries</div></div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('search', this)">Semantic RAG Search</button>
+      <button class="tab-btn" onclick="switchTab('catalog', this)">Document Catalog &amp; PII Audit</button>
+      <button class="tab-btn" onclick="switchTab('telemetry', this)">ETL Runs &amp; DLQ</button>
+    </div>
+
+    <div id="tab-search" class="tab-pane active">
+      <div class="card">
+        <h2>Query Redacted Vector Index</h2>
+        <div class="row">
+          <input type="text" id="searchInput" class="grow" placeholder="e.g., How does incremental hashing avoid re-embedding or what is SEV-1 SLA?" onkeydown="if(event.key==='Enter') runSearch()" />
+          <select id="filterDocType">
+            <option value="">All Types</option>
+            <option value="pdf">PDF</option>
+            <option value="html">HTML</option>
+            <option value="markdown">Markdown</option>
+            <option value="text">Text</option>
+          </select>
+          <select id="topK">
+            <option value="4">Top 4</option>
+            <option value="6" selected>Top 6</option>
+            <option value="10">Top 10</option>
+          </select>
+          <button class="primary" onclick="runSearch()">Search Vectors</button>
+        </div>
+        <div id="searchResults"></div>
+      </div>
+    </div>
+
+    <div id="tab-catalog" class="tab-pane">
+      <div class="card">
+        <div class="dropzone" id="dropzone">
+          Drag &amp; drop PDF, HTML, Markdown, or TXT files here, or
+          <input type="file" id="fileInput" accept=".pdf,.html,.htm,.md,.txt" onchange="uploadFiles(this.files)" style="margin-left:8px" />
+        </div>
+        <div class="two-col">
+          <div>
+            <h2>Indexed Document Catalog</h2>
+            <table>
+              <thead><tr><th>Path</th><th>Type</th><th>Hash</th><th>Chunks</th><th>PII</th><th>Actions</th></tr></thead>
+              <tbody id="docsTable"></tbody>
+            </table>
+          </div>
+          <div>
+            <h2>Lineage &amp; PII Audit Inspector</h2>
+            <div id="auditPanel" style="color:var(--muted);font-size:13px;">Select a document to inspect chunk lineage and salted PII audit digests.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-telemetry" class="tab-pane">
+      <div class="two-col">
+        <div class="card">
+          <h2>Recent ETL Pipeline Runs</h2>
+          <table>
+            <thead><tr><th>Run ID</th><th>Trigger</th><th>Scanned</th><th>Skipped</th><th>Processed</th><th>Embedded / Reused</th><th>PII</th><th>Time</th></tr></thead>
+            <tbody id="runsTable"></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h2>PII Entity Distribution</h2>
+          <div id="piiBreakdown" style="color:var(--muted);font-size:13px;">No PII events recorded yet.</div>
+          <h2 style="margin-top:22px;">Dead-Letter Queue</h2>
+          <button onclick="replayDlq()" style="margin-bottom:10px;">Replay Pending DLQ</button>
+          <div id="dlqPanel" style="color:var(--muted);font-size:13px;">No failed documents.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 3800);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+    }
+
+    function highlightRedactions(text) {
+      const escaped = escapeHtml(text);
+      return escaped.replace(/(\[REDACTED_[A-Z_]+\]|\[[A-Z_]+_[0-9a-f]{6}\])/g, '<span class="redact-tag">$1</span>');
+    }
+
+    function switchTab(name, btn) {
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    async function refreshAll() {
+      const [stats, docs, runs, dlq] = await Promise.all([
+        fetch('/api/stats').then(r => r.json()),
+        fetch('/api/documents').then(r => r.json()),
+        fetch('/api/runs').then(r => r.json()),
+        fetch('/api/dlq').then(r => r.json()),
+      ]);
+
+      document.getElementById('kpiDocs').textContent = stats.indexed_documents;
+      document.getElementById('kpiBytes').textContent = (stats.total_bytes / 1024).toFixed(1) + ' KB monitored';
+      document.getElementById('kpiVectors').textContent = stats.vector_store?.points_count ?? stats.active_chunks;
+      document.getElementById('kpiBackend').textContent = `${stats.vector_store?.backend ?? 'qdrant'} (${stats.vector_store?.collection ?? ''})`;
+      document.getElementById('kpiSavings').textContent = stats.total_files_skipped + stats.total_chunks_reused;
+      document.getElementById('kpiSkipped').textContent = `${stats.total_files_skipped} files skipped / ${stats.total_chunks_reused} chunks reused`;
+      document.getElementById('kpiPii').textContent = stats.total_pii_redacted;
+      document.getElementById('kpiDlq').textContent = stats.pending_dlq;
+
+      document.getElementById('metaPills').innerHTML = `
+        <span class="pill">vector=${escapeHtml(stats.vector_store?.backend)}</span>
+        <span class="pill">embedder=${escapeHtml(stats.embedder?.model)}</span>
+        <span class="pill">pii=${escapeHtml(stats.pii?.mode)} (presidio=${stats.pii?.presidio_active})</span>
+        <span class="pill">cfg=${escapeHtml(stats.config_fingerprint)}</span>
+      `;
+
+      const docsBody = document.getElementById('docsTable');
+      docsBody.innerHTML = docs.length ? docs.map(d => `
+        <tr>
+          <td><strong>${escapeHtml(d.relative_path)}</strong><br><span style="color:var(--muted);font-size:11px">${escapeHtml(d.title)}</span></td>
+          <td class="mono">${escapeHtml(d.doc_type)}</td>
+          <td class="mono">${escapeHtml(d.doc_hash.slice(0, 10))}</td>
+          <td class="mono">${d.chunk_count}</td>
+          <td class="mono" style="color:${d.pii_redacted_count ? 'var(--amber)' : 'var(--muted)'}">${d.pii_redacted_count}</td>
+          <td>
+            <button onclick="inspectDoc('${d.doc_id}')" style="padding:4px 8px;font-size:12px;">Audit</button>
+            <button class="danger" onclick="deleteDoc('${d.doc_id}')" style="padding:4px 8px;font-size:12px;">Delete</button>
+          </td>
+        </tr>
+      `).join('') : '<tr><td colspan="6" style="color:var(--muted)">No documents indexed yet. Click "Seed Demo Corpus" or upload files.</td></tr>';
+
+      const runsBody = document.getElementById('runsTable');
+      runsBody.innerHTML = runs.map(r => `
+        <tr>
+          <td class="mono">${escapeHtml(r.run_id)}</td>
+          <td class="mono">${escapeHtml(r.trigger)}</td>
+          <td class="mono">${r.files_scanned}</td>
+          <td class="mono" style="color:var(--green)">${r.files_skipped_unchanged}</td>
+          <td class="mono">${r.files_processed}</td>
+          <td class="mono">${r.chunks_embedded} / ${r.chunks_reused}</td>
+          <td class="mono">${r.pii_entities_redacted}</td>
+          <td class="mono">${r.duration_ms.toFixed(1)} ms</td>
+        </tr>
+      `).join('');
+
+      const piiDiv = document.getElementById('piiBreakdown');
+      const entries = Object.entries(stats.pii_by_entity || {});
+      if (entries.length) {
+        const maxVal = Math.max(...entries.map(e => e[1]));
+        piiDiv.innerHTML = entries.map(([k, v]) => `
+          <div class="pii-bar">
+            <span class="mono" style="width:115px">${escapeHtml(k)}</span>
+            <div class="pii-track"><div class="pii-fill" style="width:${(v/maxVal)*100}%"></div></div>
+            <span class="mono">${v}</span>
+          </div>
+        `).join('');
+      } else {
+        piiDiv.textContent = 'No PII events recorded yet.';
+      }
+
+      const dlqDiv = document.getElementById('dlqPanel');
+      dlqDiv.innerHTML = dlq.length ? dlq.map(item => `
+        <div class="result-item">
+          <div class="mono" style="color:var(--red)">${escapeHtml(item.relative_path)} (${escapeHtml(item.error_type)})</div>
+          <div style="font-size:12px;margin-top:4px">${escapeHtml(item.error_message)}</div>
+        </div>
+      `).join('') : 'Dead-letter queue is empty.';
+    }
+
+    async function seedDemo() {
+      const btn = document.getElementById('btnSeed');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/seed-demo', { method: 'POST' }).then(r => r.json());
+        toast(`Seeded ${res.seeded_files.length} files, embedded ${res.report.chunks_embedded} chunks, redacted ${res.report.pii_entities_redacted} PII entities.`);
+        await refreshAll();
+      } finally { btn.disabled = false; }
+    }
+
+    async function runIngest(force) {
+      const btn = document.getElementById(force ? 'btnForce' : 'btnSync');
+      btn.disabled = true;
+      try {
+        const r = await fetch('/api/ingest', {
+          method: 'POST', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ force, dry_run: false })
+        }).then(x => x.json());
+        toast(`Sync ${r.status}: processed=${r.files_processed}, skipped=${r.files_skipped_unchanged}, embedded=${r.chunks_embedded}, reused=${r.chunks_reused} (${r.duration_ms} ms)`);
+        await refreshAll();
+      } finally { btn.disabled = false; }
+    }
+
+    async function runSearch() {
+      const query = document.getElementById('searchInput').value.trim();
+      if (!query) return;
+      const doc_type = document.getElementById('filterDocType').value || null;
+      const top_k = parseInt(document.getElementById('topK').value, 10);
+      const data = await fetch('/api/search', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ query, doc_type, top_k })
+      }).then(r => r.json());
+      const box = document.getElementById('searchResults');
+      if (!data.results.length) {
+        box.innerHTML = '<div style="color:var(--muted);margin-top:14px;">No vector matches found. Seed demo documents or sync first.</div>';
+        return;
+      }
+      box.innerHTML = data.results.map(hit => `
+        <div class="result-item">
+          <div class="result-head">
+            <span><strong style="color:var(--text)">${escapeHtml(hit.relative_path)}</strong> &bull; ${escapeHtml(hit.section_path)} ${hit.page_numbers.length ? '(p.' + hit.page_numbers.join(',') + ')' : ''}</span>
+            <span><span class="score-badge">cosine ${hit.score.toFixed(4)}</span></span>
+          </div>
+          <div class="result-body">${highlightRedactions(hit.text)}</div>
+        </div>
+      `).join('');
+    }
+
+    async function inspectDoc(docId) {
+      const data = await fetch(`/api/documents/${docId}/audit`).then(r => r.json());
+      const panel = document.getElementById('auditPanel');
+      const piiRows = data.pii_audit.length ? data.pii_audit.map(p =>
+        `<div class="mono" style="margin:4px 0;color:var(--amber)">${escapeHtml(p.entity_type)} &times;${p.occurrence_count} &rarr; ${escapeHtml(p.masked_token)} (hmac:${escapeHtml(p.value_hmac)}) [${escapeHtml(p.detector)}]</div>`
+      ).join('') : '<div style="color:var(--muted)">No PII found in this document.</div>';
+      const chunkRows = data.chunks.map(c =>
+        `<div class="mono" style="margin:4px 0;color:var(--muted)">#${c.chunk_index} (${c.token_estimate} tok, pii:${c.pii_redacted_count}) ${escapeHtml(c.section_path)} &bull; ${escapeHtml(c.chunk_hash.slice(0, 10))}</div>`
+      ).join('');
+      panel.innerHTML = `
+        <div><strong>${escapeHtml(data.document.relative_path)}</strong></div>
+        <div class="mono" style="color:var(--muted);margin:4px 0 10px">doc_hash=${escapeHtml(data.document.doc_hash.slice(0,16))}...</div>
+        <h3 style="font-size:13px;margin:10px 0 6px;color:var(--text)">PII Audit Trail</h3>
+        ${piiRows}
+        <h3 style="font-size:13px;margin:12px 0 6px;color:var(--text)">Semantic Chunks (${data.chunks.length})</h3>
+        ${chunkRows}
+      `;
+    }
+
+    async function deleteDoc(docId) {
+      const res = await fetch(`/api/documents/${docId}`, { method: 'DELETE' }).then(r => r.json());
+      toast(`Deleted ${res.chunks_deleted} vectors and tombstoned document.`);
+      await refreshAll();
+    }
+
+    async function replayDlq() {
+      const r = await fetch('/api/dlq/replay', { method: 'POST' }).then(x => x.json());
+      toast(`DLQ replay finished: processed=${r.files_processed}, failed=${r.files_failed}`);
+      await refreshAll();
+    }
+
+    async function uploadFiles(files) {
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('/api/upload', { method: 'POST', body: fd }).then(r => r.json());
+        toast(`Uploaded ${res.uploaded_path}: embedded=${res.report.chunks_embedded}, pii=${res.report.pii_entities_redacted}`);
+      }
+      await refreshAll();
+    }
+
+    const dz = document.getElementById('dropzone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault();
+      dz.classList.remove('dragover');
+      if (e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files);
+    });
+
+    refreshAll();
+  </script>
+</body>
+</html>

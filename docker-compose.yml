@@ -1,0 +1,33 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_storage:/qdrant/storage
+    restart: unless-stopped
+
+  u2v-pipeline:
+    build: .
+    depends_on:
+      - qdrant
+    ports:
+      - "8000:8000"
+    environment:
+      U2V_WATCH_DIR: /app/data/inbox
+      U2V_STATE_DB: /app/.u2v_state/manifest.db
+      U2V_VECTOR_BACKEND: qdrant
+      U2V_QDRANT_URL: http://qdrant:6333
+      U2V_COLLECTION_NAME: enterprise_docs
+      U2V_EMBEDDER_PROVIDER: fastembed
+      U2V_EMBEDDING_MODEL: BAAI/bge-small-en-v1.5
+      U2V_PII_MODE: hybrid
+    volumes:
+      - ./data/inbox:/app/data/inbox
+      - u2v_state:/app/.u2v_state
+    restart: unless-stopped
+
+volumes:
+  qdrant_storage:
+  u2v_state:

@@ -1,0 +1,10 @@
+.venv/
+venv/
+.git/
+.pytest_cache/
+.u2v_state/
+data/
+__pycache__/
+*.pyc
+*.db*
+.env
